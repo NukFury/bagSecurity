@@ -179,21 +179,32 @@ h1{ margin-top:20px; font-size:28px; }
 const options = { username:"Bag123", password:"Bag12345" };
 const client = mqtt.connect('wss://14e5e1067c37495fbd2bdcf838c979b3.s1.eu.hivemq.cloud:8884/mqtt', options);
 
+// Subscribe to all relevant topics for multi-device sync
 client.on('connect', ()=>{
     log("Connected to HiveMQ");
     client.subscribe("bagAlarm/status");
+    client.subscribe("bagAlarm/mode_status");
+    client.subscribe("bagAlarm/sensor_status");
 });
 
+// ---- Handle incoming messages ----
 client.on('message',(topic,message)=>{
     let msg = message.toString();
-    log(msg);
 
-    if(msg.includes("THEFT"))
-        document.getElementById("status").innerText="THEFT DETECTED";
-    else
-        document.getElementById("status").innerText="SAFE";
+    if(topic==="bagAlarm/status"){
+        document.getElementById("status").innerText = msg.includes("THEFT") ? "THEFT DETECTED" : "SAFE";
+        log(msg);
+    }
 
-    animateSensor(msg);
+    if(topic==="bagAlarm/mode_status"){
+        highlightMode(msg);
+        log("Current mode: "+msg);
+    }
+
+    if(topic==="bagAlarm/sensor_status"){
+        animateSensor(msg);
+        log("Sensor triggered: "+msg);
+    }
 });
 
 // ---- SEND MODE ----
@@ -216,12 +227,10 @@ function animateSensor(msg){
     const pir = document.getElementById("pirSensor");
     const light = document.getElementById("lightSensor");
 
-    // Remove previous highlights
     accel.classList.remove("active");
     pir.classList.remove("active");
     light.classList.remove("active");
 
-    // Highlight sensors based on message
     if(msg.includes("Accel")) { accel.classList.add("active"); }
     if(msg.includes("PIR")) { pir.classList.add("active"); }
     if(msg.includes("Light")) { light.classList.add("active"); }
